@@ -175,3 +175,50 @@ export async function findTransfer(reference: string): Promise<Transfer | null> 
     throw e;
   }
 }
+
+/* ---------- collections (top-ups) ---------- */
+
+export interface Checkout {
+  authorization_url: string;
+  access_code: string;
+  reference: string;
+}
+
+/** Starts a Paystack payment. `metadata` is stored by Paystack and returned on verify. */
+export async function initializeTransaction(input: { email: string; kobo: bigint; reference: string; callbackUrl: string; metadata: Record<string, unknown> }): Promise<Checkout> {
+  const res = await call<Checkout>("/transaction/initialize", {
+    method: "POST",
+    body: {
+      email: input.email,
+      amount: input.kobo.toString(),
+      currency: "NGN",
+      reference: input.reference,
+      callback_url: input.callbackUrl,
+      metadata: JSON.stringify(input.metadata),
+    },
+  });
+  return res.data;
+}
+
+export interface PaidTransaction {
+  reference: string;
+  /** success | failed | abandoned | ongoing | pending | processing | queued | reversed */
+  status: string;
+  /** Kobo actually charged (may include charges passed to the customer). */
+  amount: number;
+  /** Kobo asked for, when Paystack reports it. */
+  requested_amount?: number;
+  currency: string;
+  paid_at: string | null;
+  metadata: unknown;
+}
+
+/** null when Paystack has no transaction with this reference. */
+export async function verifyTransaction(reference: string): Promise<PaidTransaction | null> {
+  try {
+    return (await call<PaidTransaction>(`/transaction/verify/${encodeURIComponent(reference)}`)).data;
+  } catch (e) {
+    if (e instanceof ApiError && (e.status === 404 || /not found/i.test(e.message))) return null;
+    throw e;
+  }
+}

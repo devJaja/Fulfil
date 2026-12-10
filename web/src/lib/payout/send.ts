@@ -9,7 +9,8 @@ import { maskAccount, shortHex } from "../format";
 import { describeError } from "../fulfil/errors";
 import { useActivity, type ActivityItem, type ActivityStatus } from "../local-store";
 import { wagmiConfig } from "../wagmi";
-import { ApiRequestError, getPayout, isFailedStatus, isFinalStatus, submitPayout, type PayoutStatus } from "./api";
+import { ApiRequestError, claimFunding, getPayout, isFailedStatus, isFinalStatus, submitPayout, type PayoutStatus } from "./api";
+import { fundActivity } from "./fund";
 import { payoutCommitment, payoutReference, type QuoteDTO } from "./math";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -189,7 +190,7 @@ export function useNairaPayout() {
 /** Background check for bank payouts still processing (Wallet and Home activity). */
 export function useActivitySync(address: Address | undefined) {
   const { activity, patch } = useActivity(address);
-  const pending = activity.filter((a) => a.kind === "naira" && a.status === "processing" && a.reference);
+  const pending = activity.filter((a) => (a.kind === "naira" || a.kind === "fund") && a.status === "processing" && a.reference);
   const key = pending.map((a) => a.id).join(",");
   useEffect(() => {
     if (!key) return;
@@ -197,6 +198,16 @@ export function useActivitySync(address: Address | undefined) {
     const tick = async () => {
       for (const a of pending) {
         if (Date.now() - a.createdAt > 7 * 86_400_000) continue;
+        if (a.kind === "fund") {
+          // idempotent: also (re)sends the USDC if the first attempt didn't finish
+          const f = await claimFunding(a.reference!).catch(() => null);
+          if (stop) return;
+          if (f && (f.state === "sent" || f.state === "failed" || f.txHash !== a.txHash)) {
+            const next = fundActivity(f, a);
+            patch(a.id, { status: next.status, txHash: next.txHash, error: next.error });
+          }
+          continue;
+        }
         const res = await getPayout(a.reference!).catch(() => null);
         if (stop) return;
         if (res && res.status !== "pending" && res.status !== "queued" && res.status !== "received") patch(a.id, { status: activityStatus(res.status) });

@@ -71,7 +71,9 @@ Copy `web/.env.example` to `web/.env` and fill it in (on Vercel: Project → Set
 | --- | --- | --- |
 | `NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY` | browser | Paystack public key |
 | `PAYSTACK_SECRET_KEY` | server only | Account-name lookup and bank transfers |
-| `TREASURY_ADDRESS` | server only | Wallet that receives USDC for naira payouts |
+| `TREASURY_ADDRESS` | server only | Wallet that receives USDC for naira payouts (optional if the key below is set) |
+| `TREASURY_PRIVATE_KEY` | server only | Treasury's key: sends USDC to users on naira top-ups. Hot wallet: keep only a small float in it |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | server only | Shared store that makes each top-up credit exactly once. Required with a live Paystack key; optional in test mode (memory) |
 | `QUOTE_SECRET` | server only | Signs payout quotes (any long random string) |
 | `NGN_PER_USDC` | server, optional | Fallback rate if the live feeds are down |
 
@@ -79,6 +81,7 @@ Copy `web/.env.example` to `web/.env` and fill it in (on Vercel: Project → Set
 
 - **Crypto:** a direct USDC transfer from the connected wallet, verified from the transaction receipt. No app fee.
 - **Naira:** `/api/quote` prices the payout at the live USDC→NGN rate plus a 0.7% app fee and signs it. The wallet sends that USDC to the treasury in one transfer whose calldata carries a hash of the quote and bank account. `/api/payouts` checks the transfer on chain, looks up the account name with Paystack, and sends the naira with a Paystack reference derived from the transaction hash, so one transfer can only ever be paid out once.
+- **Adding naira (top-up):** `/api/fund` prices the amount at the live rate less the 0.7% fee, signs that price into the Paystack payment's metadata, and refuses up front if the treasury can't cover it. The user pays in Paystack's popup (card, transfer, USSD). `/api/fund/:reference` (and the `charge.success` webhook) verifies the payment with Paystack, checks the signed price and amount, and sends the USDC from the treasury. Each payment is claimed atomically and its signed transaction is stored before broadcast, so retries resend the same transaction and a payment is never credited twice.
 - Paystack dashboard: webhook `https://<your-domain>/api/paystack/webhook`, callback `https://<your-domain>/app/pay/callback`. Turn off OTP for transfers so payouts go out automatically. On-chain and off-chain flows should follow the invariants and trust boundaries described in the product/engineering documentation.
 
 ## Notes

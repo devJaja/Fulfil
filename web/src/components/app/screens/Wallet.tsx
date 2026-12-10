@@ -45,13 +45,14 @@ export default function WalletScreen() {
 
 export function ActionRow({ onReceive }: { onReceive?: () => void }) {
   const actions: { label: string; icon: IconName; href?: string; onClick?: () => void; primary?: boolean }[] = [
-    { label: "Send naira", icon: "bank", href: "/app/send", primary: true },
+    { label: "Add money", icon: "plus", href: "/app/fund", primary: true },
+    { label: "Send naira", icon: "bank", href: "/app/send" },
     { label: "Send crypto", icon: "arrowUpRight", href: "/app/send?to=crypto" },
     ...(onReceive ? [{ label: "Receive", icon: "arrowDownLeft" as IconName, onClick: onReceive }] : []),
     { label: "Pay invoice", icon: "file", href: "/app/pay/invoice" },
   ];
   return (
-    <div className={cx("grid gap-2.5", actions.length === 4 ? "grid-cols-4" : "grid-cols-3")}>
+    <div className={cx("grid gap-1.5 sm:gap-2.5", actions.length === 5 ? "grid-cols-5" : "grid-cols-4")}>
       {actions.map((a, i) => {
         const inner = (
           <>
@@ -63,10 +64,10 @@ export function ActionRow({ onReceive }: { onReceive?: () => void }) {
             >
               <Icon name={a.icon} className="size-5" strokeWidth={1.8} />
             </span>
-            <span className="text-[12px] text-white/70 transition-colors group-hover:text-white sm:text-[12.5px]">{a.label}</span>
+            <span className="text-center text-[11px] leading-tight text-white/70 transition-colors group-hover:text-white sm:text-[12.5px]">{a.label}</span>
           </>
         );
-        const cls = "group flex animate-rise flex-col items-center gap-2 rounded-[20px] py-3 outline-none transition-colors hover:bg-white/[.03] focus-visible:ring-2 focus-visible:ring-lime/50";
+        const cls = "group flex min-w-0 animate-rise flex-col items-center gap-2 rounded-[20px] py-3 outline-none transition-colors hover:bg-white/[.03] focus-visible:ring-2 focus-visible:ring-lime/50";
         const style = { animationDelay: `${60 + i * 40}ms` };
         return a.href ? (
           <Link key={a.label} href={a.href} className={cls} style={style}>

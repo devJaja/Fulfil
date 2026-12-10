@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import type { Hex } from "viem";
-import type { QuoteDTO } from "./math";
+import type { FundQuoteDTO, FundStatusDTO, QuoteDTO } from "./math";
 
 /** Browser side of the payout API (app/api/*). */
 
@@ -66,6 +66,14 @@ export interface RatePoint {
 }
 
 export const getRateHistory = () => api<{ points: RatePoint[] }>("/api/rate/history").then((r) => r.points);
+
+export const startFunding = (body: { kobo: bigint; address: string; email: string }) =>
+  api<{ reference: string; accessCode: string; authorizationUrl: string; quote: FundQuoteDTO }>("/api/fund", {
+    method: "POST",
+    body: JSON.stringify({ ...body, kobo: body.kobo.toString() }),
+  });
+
+export const claimFunding = (reference: string) => api<FundStatusDTO>(`/api/fund/${encodeURIComponent(reference)}`, { method: "POST" });
 
 export const createQuote = (kobo: bigint) => api<{ token: string; quote: QuoteDTO }>("/api/quote", { method: "POST", body: JSON.stringify({ kobo: kobo.toString() }) });
 

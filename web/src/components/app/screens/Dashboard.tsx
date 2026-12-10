@@ -182,7 +182,8 @@ function Kpis({ data }: { data: Insights }) {
         hint={!hidden && wallet.usdc !== undefined && rate.data ? `≈ ${formatNgn(usdcToKobo(wallet.usdc, rate.data.rate))}` : " "}
         foot={
           <span className="inline-flex items-center gap-1 text-[12px] text-white/45 transition-colors group-hover:text-lime">
-            Wallet <Icon name="arrowRight" className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+            {data.added.count > 0 && !hidden ? `+${auto(num(data.added.usdc))} added` : "Wallet"}
+            <Icon name="arrowRight" className="size-3.5 transition-transform group-hover:translate-x-0.5" />
           </span>
         }
       />
@@ -220,7 +221,7 @@ function Kpis({ data }: { data: Insights }) {
             <Unit>{USDC.symbol}</Unit>
           </>
         }
-        hint={`${APP_FEE_LABEL} on bank payouts`}
+        hint={`${APP_FEE_LABEL} on naira`}
         foot={<Sparkline values={spark((b) => b.fees)} />}
       />
     </div>
@@ -320,12 +321,12 @@ function Spending({ data, range, className }: { data: Insights; range: RangeKey;
 
 function QuickLinks({ onReceive }: { onReceive: () => void }) {
   const links: { label: string; icon: IconName; href?: string; onClick?: () => void; primary?: boolean }[] = [
-    { label: "Send naira", icon: "bank", href: "/app/send", primary: true },
+    { label: "Add money", icon: "plus", href: "/app/fund", primary: true },
+    { label: "Send naira", icon: "bank", href: "/app/send" },
     { label: "Send crypto", icon: "arrowUpRight", href: "/app/send?to=crypto" },
     { label: "Receive", icon: "arrowDownLeft", onClick: onReceive },
     { label: "Pay invoice", icon: "file", href: "/app/pay/invoice" },
     { label: "Wallet", icon: "wallet", href: "/app/wallet" },
-    { label: "Settings", icon: "settings", href: "/app/settings" },
   ];
   return (
     <Card className="flex animate-rise flex-col gap-3 p-4 sm:p-5 [animation-delay:160ms]">

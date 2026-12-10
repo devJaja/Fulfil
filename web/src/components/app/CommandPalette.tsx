@@ -56,9 +56,14 @@ function Palette({ onClose }: { onClose: () => void }) {
     const payments: Command[] = activity.slice(0, 5).map((a) => ({
       id: `activity-${a.id}`,
       group: "Recent",
-      label: a.kind === "naira" && a.kobo ? `${formatNgn(BigInt(a.kobo))} to ${a.to}` : `${formatUsdc(BigInt(a.usdc), { maxDecimals: 2 })} ${USDC.symbol} to ${shortHex(a.to)}`,
-      hint: `${a.status === "success" ? "Sent" : a.status === "failed" ? "Failed" : "Processing"} · ${a.toDetail}`,
-      icon: a.kind === "naira" ? "bank" : "coin",
+      label:
+        a.kind === "fund"
+          ? `+${formatUsdc(BigInt(a.usdc), { maxDecimals: 2 })} ${USDC.symbol} added`
+          : a.kind === "naira" && a.kobo
+            ? `${formatNgn(BigInt(a.kobo))} to ${a.to}`
+            : `${formatUsdc(BigInt(a.usdc), { maxDecimals: 2 })} ${USDC.symbol} to ${shortHex(a.to)}`,
+      hint: `${a.status === "success" ? (a.kind === "fund" ? "Received" : "Sent") : a.status === "failed" ? "Failed" : "Processing"} · ${a.toDetail}`,
+      icon: a.kind === "naira" ? "bank" : a.kind === "fund" ? "arrowDownLeft" : "coin",
       keywords: `${a.to} ${a.toDetail} ${a.reference ?? ""} ${a.txHash ?? ""}`,
       run: go("/app/wallet"),
     }));

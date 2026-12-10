@@ -45,6 +45,8 @@ export interface Insights {
   bank: { usdc: bigint; kobo: bigint; count: number };
   crypto: { usdc: bigint; count: number };
   fees: bigint;
+  /** Naira top-ups credited (or on their way) in the period. */
+  added: { usdc: bigint; count: number };
   status: { success: number; processing: number; failed: number };
   top: Recipient[];
   largest: ActivityItem | null;
@@ -98,6 +100,7 @@ export function buildInsights(activity: readonly ActivityItem[], range: RangeKey
   const bank = { usdc: ZERO, kobo: ZERO, count: 0 };
   const crypto = { usdc: ZERO, count: 0 };
   let fees = ZERO;
+  const added = { usdc: ZERO, count: 0 };
   const status = { success: 0, processing: 0, failed: 0 };
   const people = new Map<string, Recipient>();
   const banks = new Map<string, number>();
@@ -107,6 +110,17 @@ export function buildInsights(activity: readonly ActivityItem[], range: RangeKey
 
   for (const a of activity) {
     const t = a.createdAt;
+    // top-ups are money in: counted apart from what was sent
+    if (a.kind === "fund") {
+      if (t >= from && t < to && counts(a)) {
+        added.usdc += big(a.usdc);
+        added.count++;
+        fees += big(a.fee);
+        const b = buckets.find((x) => t >= x.start && t < x.end);
+        if (b) b.fees += big(a.fee);
+      }
+      continue;
+    }
     if (t >= prevFrom && t < from && counts(a)) prevSent += big(a.usdc);
     if (t < from || t >= to) continue;
 
@@ -162,6 +176,7 @@ export function buildInsights(activity: readonly ActivityItem[], range: RangeKey
     bank,
     crypto,
     fees,
+    added,
     status,
     top,
     largest,

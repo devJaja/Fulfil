@@ -29,7 +29,8 @@ function when(ms: number) {
   return day.format(ms);
 }
 
-type Filter = "all" | "naira" | "crypto";
+type Filter = "all" | "fund" | "naira" | "crypto";
+const FILTER_LABEL: Record<Filter, string> = { all: "All", fund: "Added", naira: "Bank", crypto: "Crypto" };
 
 /** Sent payments from this device, newest first. Bank payouts still processing are re-checked in the background. */
 export function ActivityList({ limit, filterable = false }: { limit?: number; filterable?: boolean }) {
@@ -46,14 +47,14 @@ export function ActivityList({ limit, filterable = false }: { limit?: number; fi
     <div>
       {filterable && activity.length > 0 && (
         <div className="mb-3 flex gap-1.5 px-1">
-          {(["all", "naira", "crypto"] as const).map((f) => (
+          {(["all", "fund", "naira", "crypto"] as const).map((f) => (
             <button
               key={f}
               type="button"
               onClick={() => setFilter(f)}
               className={cx("h-8 rounded-full px-3.5 text-[12.5px] transition", filter === f ? "bg-white text-[#0b0b0b]" : "bg-white/[.05] text-white/65 hover:bg-white/[.09] hover:text-white")}
             >
-              {f === "all" ? "All" : f === "naira" ? "Bank" : "Crypto"}
+              {FILTER_LABEL[f]}
             </button>
           ))}
         </div>
@@ -82,12 +83,17 @@ export function ActivityList({ limit, filterable = false }: { limit?: number; fi
 
 function Row({ item: a, open, onToggle, onRetry, retrying }: { item: ActivityItem; open: boolean; onToggle: () => void; onRetry: () => void; retrying: boolean }) {
   const [hidden] = useHideBalance();
-  const st = STATUS[a.status];
+  const fund = a.kind === "fund";
+  const st = fund && a.status === "success" ? { ...STATUS.success, label: "Received" } : STATUS[a.status];
   const naira = a.kind === "naira";
   return (
     <li className={cx("rounded-[16px] transition-colors", open && "bg-white/[.035]")}>
       <button type="button" onClick={onToggle} aria-expanded={open} className="group flex w-full items-center gap-3 rounded-[16px] p-2.5 text-left transition-colors hover:bg-white/[.04]">
-        {naira ? (
+        {fund ? (
+          <span className="grid size-10 shrink-0 place-items-center rounded-[13px] bg-lime text-[#0b0b0b]">
+            <Icon name="arrowDownLeft" className="size-[18px]" strokeWidth={2} />
+          </span>
+        ) : naira ? (
           <span className="grid size-10 shrink-0 place-items-center rounded-[13px] bg-lime/10 text-lime shadow-[inset_0_0_0_1px_rgba(207,255,138,.2)]">
             <Icon name="bank" className="size-[18px]" />
           </span>
@@ -100,16 +106,22 @@ function Row({ item: a, open, onToggle, onRetry, retrying }: { item: ActivityIte
           </span>
         )}
         <span className="min-w-0 flex-1">
-          <span className={cx("block truncate text-[14px] text-white", naira ? "uppercase" : "font-mono text-[13px]")}>{naira ? a.to : a.toDetail}</span>
+          <span className={cx("block truncate text-[14px] text-white", naira ? "uppercase" : !fund && "font-mono text-[13px]")}>{naira || fund ? a.to : a.toDetail}</span>
           <span className="mt-0.5 flex items-center gap-1.5 text-[12px] text-white/45">
-            <span className="truncate">{naira ? a.toDetail : "USDC transfer"}</span>
+            <span className="truncate">{naira || fund ? a.toDetail : "USDC transfer"}</span>
             <span aria-hidden="true">·</span>
             <span className="shrink-0">{when(a.createdAt)}</span>
           </span>
         </span>
         <span className="shrink-0 text-right">
           <span className="block font-mono text-[13.5px] tabular-nums text-white">
-            {hidden ? "••••" : naira && a.kobo ? `−${formatNgn(BigInt(a.kobo))}` : `−${formatUsdc(BigInt(a.usdc), { maxDecimals: 2 })}`}
+            {hidden
+              ? "••••"
+              : fund
+                ? `+${formatUsdc(BigInt(a.usdc), { maxDecimals: 2 })}`
+                : naira && a.kobo
+                  ? `−${formatNgn(BigInt(a.kobo))}`
+                  : `−${formatUsdc(BigInt(a.usdc), { maxDecimals: 2 })}`}
           </span>
           <span className={cx("mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.1em]", st.cls)}>
             {a.status === "processing" && <span className="size-1 animate-pulse rounded-full bg-current" />}
@@ -121,10 +133,12 @@ function Row({ item: a, open, onToggle, onRetry, retrying }: { item: ActivityIte
       {open && (
         <div className="animate-pop-in px-3 pb-3">
           <dl className="divide-y divide-white/[.06] rounded-[14px] bg-black/25 px-3.5">
+            {fund && a.kobo && <BreakdownRow label="You paid" value={formatNgn(BigInt(a.kobo))} />}
             {naira && a.kobo && <BreakdownRow label="They received" value={formatNgn(BigInt(a.kobo))} />}
-            {naira && a.rate && <BreakdownRow label="Rate" value={`1 ${USDC.symbol} = ${formatNgn(BigInt(a.rate))}`} />}
+            {(naira || fund) && a.rate && <BreakdownRow label="Rate" value={`1 ${USDC.symbol} = ${formatNgn(BigInt(a.rate))}`} />}
+            {fund && a.feeKobo && <BreakdownRow label="App fee" value={formatNgn(BigInt(a.feeKobo))} />}
             {naira && a.fee && <BreakdownRow label="App fee" value={`${formatUsdc(BigInt(a.fee))} ${USDC.symbol}`} />}
-            <BreakdownRow label="Total" value={`${formatUsdc(BigInt(a.usdc))} ${USDC.symbol}`} />
+            <BreakdownRow label={fund ? "You received" : "Total"} value={`${formatUsdc(BigInt(a.usdc))} ${USDC.symbol}`} />
             {a.txHash && <BreakdownRow label="Transaction" value={<TxHashLink hash={a.txHash} />} />}
             {a.reference && <BreakdownRow label="Reference" value={<span className="font-mono text-[11.5px] text-white/70">{a.reference}</span>} />}
           </dl>

@@ -83,6 +83,23 @@ describe("buildInsights", () => {
     expect(d.busiestWeekday?.day).toBe(new Date(at(1)).getDay());
   });
 
+  it("keeps top-ups apart from money sent", () => {
+    const d = buildInsights(
+      [
+        item({ kind: "fund", createdAt: at(1), usdc: usdc(73), fee: usdc(0.5), to: "Naira top-up", toDetail: "Paystack" }),
+        item({ kind: "fund", createdAt: at(2), status: "failed", usdc: usdc(500), to: "Naira top-up", toDetail: "Paystack" }),
+        item({ kind: "crypto", createdAt: at(1), usdc: usdc(20) }),
+      ],
+      "7d",
+      NOW,
+    );
+    expect(d.added).toEqual({ usdc: BigInt(73e6), count: 1 });
+    expect(d.sent).toBe(BigInt(20e6));
+    expect(d.fees).toBe(BigInt(0.5e6));
+    expect(d.status).toEqual({ success: 1, processing: 0, failed: 0 });
+    expect(d.top.map((r) => r.kind)).toEqual(["crypto"]);
+  });
+
   it("is empty but well-formed with no activity", () => {
     const d = buildInsights([], "30d", NOW);
     expect(d.buckets).toHaveLength(30);

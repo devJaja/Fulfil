@@ -134,12 +134,16 @@ export type ActivityStatus = "sending" | "processing" | "success" | "failed";
 
 export interface ActivityItem {
   id: string;
-  kind: "naira" | "crypto";
+  /** naira: bank payout · crypto: USDC send · fund: naira top-up (USDC in) */
+  kind: "naira" | "crypto" | "fund";
   createdAt: number;
   status: ActivityStatus;
   /** USDC (6 dp) that left the wallet, as a decimal string of minor units. */
   usdc: string;
+  /** App fee as USDC (6 dp); for top-ups, the naira fee converted at the rate. */
   fee?: string;
+  /** Top-ups: the app fee in kobo, as charged. */
+  feeKobo?: string;
   kobo?: string;
   rate?: string;
   txHash?: Hex;
@@ -182,6 +186,17 @@ export function useHideBalance(): [boolean, (hide: boolean) => void] {
   const hidden = useSyncExternalStore(subscribe, () => localStorage.getItem(HIDE_KEY) === "1", () => false);
   const set = useCallback((hide: boolean) => writeKey(HIDE_KEY, hide ? "1" : null), []);
   return [hidden, set];
+}
+
+/* ---------- receipt email (top-ups) ---------- */
+
+const EMAIL_KEY = "fulfil.email";
+
+/** The email Paystack sends top-up receipts to (remembered on this device only). */
+export function useSavedEmail(): [string, (email: string) => void] {
+  const email = useSyncExternalStore(subscribe, () => localStorage.getItem(EMAIL_KEY) ?? "", () => "");
+  const set = useCallback((value: string) => writeKey(EMAIL_KEY, value || null), []);
+  return [email, set];
 }
 
 /* ---------- sidebar ---------- */

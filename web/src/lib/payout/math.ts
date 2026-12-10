@@ -65,3 +65,57 @@ export interface QuoteDTO {
   treasury: Address;
   expiresAt: number;
 }
+
+/* ---------- top-ups: naira in, USDC out of the treasury ---------- */
+
+/** Same 0.7% app fee as payouts, taken from the naira paid. */
+export const FUND_FEE_BPS = APP_FEE_BPS;
+export const MIN_FUND_KOBO = BigInt(50_000); // ₦500
+export const MAX_FUND_KOBO = BigInt(100_000_000); // ₦1,000,000
+/** How long the rate shown before paying is honoured. */
+export const FUND_QUOTE_TTL_MS = 30 * 60_000;
+
+export interface FundPrice {
+  /** App fee, kobo. */
+  fee: bigint;
+  /** USDC (6 dp) the wallet receives. Rounded down. */
+  usdc: bigint;
+}
+
+/** Naira paid → fee and the USDC credited. `rate` is kobo per 1 USDC. */
+export function priceFunding(kobo: bigint, rate: bigint): FundPrice {
+  if (kobo <= BigInt(0) || rate <= BigInt(0)) throw new Error("Amount and rate must be positive");
+  const fee = ceilDiv(kobo * FUND_FEE_BPS, BigInt(10_000));
+  return { fee, usdc: ((kobo - fee) * USDC_UNIT) / rate };
+}
+
+export const FUND_REFERENCE_RE = /^fund_[0-9a-f]{24}$/;
+
+/** 32 bytes appended to the treasury's USDC transfer, so each credit is traceable to its Paystack payment. */
+export const fundMarker = (reference: string): Hex => keccak256(encodePacked(["string", "string"], ["fulfil-fund:", reference]));
+
+export const fundCalldata = (to: Address, usdc: bigint, reference: string): Hex =>
+  concat([encodeFunctionData({ abi: ERC20_ABI, functionName: "transfer", args: [to, usdc] }), fundMarker(reference)]);
+
+export interface FundQuoteDTO {
+  kobo: string;
+  rate: string;
+  fee: string;
+  usdc: string;
+  expiresAt: number;
+}
+
+/** Where a top-up stands. `sent` means the USDC transfer is confirmed on chain. */
+export type FundState = "unpaid" | "sending" | "sent" | "failed";
+
+export interface FundStatusDTO {
+  reference: string;
+  state: FundState;
+  kobo?: string;
+  fee?: string;
+  usdc?: string;
+  rate?: string;
+  to?: Address;
+  txHash?: Hex;
+  message?: string;
+}

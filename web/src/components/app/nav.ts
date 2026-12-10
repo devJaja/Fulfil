@@ -18,6 +18,7 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     items: [
       { href: "/app", label: "Home", hint: "Balance and recent activity", icon: "home", keywords: "dashboard overview balance" },
       { href: "/app/wallet", label: "Wallet", hint: "Balance, receive, activity", icon: "wallet", keywords: "balance receive deposit qr address activity history" },
+      { href: "/app/fund", label: "Add money", hint: "Pay naira, get USDC", icon: "plus", keywords: "top up topup fund deposit buy naira ngn card paystack" },
       { href: "/app/send", label: "Send", hint: "To a bank or a wallet", icon: "send", keywords: "transfer pay bank naira ngn crypto usdc person friend" },
       { href: "/app/pay/invoice", label: "Pay invoice", hint: "Paste it, we fill it in", icon: "file", keywords: "bill upload ai invoice" },
     ],

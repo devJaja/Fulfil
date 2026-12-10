@@ -327,11 +327,11 @@ function BalanceCardSkeleton({ compact = false }: { compact?: boolean }) {
 
 function ActionRowSkeleton() {
   return (
-    <div className="grid grid-cols-4 gap-2.5">
-      {[0, 1, 2, 3].map((i) => (
+    <div className="grid grid-cols-5 gap-1.5 sm:gap-2.5">
+      {[0, 1, 2, 3, 4].map((i) => (
         <div key={i} className="flex flex-col items-center gap-2 py-3">
           <Box className="size-12 rounded-[16px]" />
-          <Line className="h-2.5 w-16" />
+          <Line className="h-2.5 w-12 sm:w-16" />
         </div>
       ))}
     </div>
@@ -503,6 +503,29 @@ export function SendSkeleton() {
             <FieldSkeleton input="h-14 rounded-[17px]" label="w-28" />
             <FieldSkeleton input="h-14 rounded-[17px]" label="w-16" />
             <Box className="mt-1 h-[54px] w-full rounded-[18px]" />
+          </Card>
+        </Enter>
+      </div>
+    </Loading>
+  );
+}
+
+export function FundSkeleton() {
+  return (
+    <Loading label="Loading…">
+      <div className="mx-auto flex w-full max-w-[580px] flex-col gap-5">
+        <HeaderSkeleton lede={false} />
+        <Enter delay={60}>
+          <Card className="flex flex-col gap-5 p-5 sm:p-6">
+            <FieldSkeleton input="h-14 rounded-[17px]" label="w-16" />
+            <div className="-mt-2 flex gap-1.5">
+              {[0, 1, 2, 3].map((i) => (
+                <Box key={i} className="h-7 w-12 rounded-full" />
+              ))}
+            </div>
+            <Box className="h-[132px] w-full rounded-[16px]" />
+            <FieldSkeleton input="h-12 rounded-[15px]" label="w-28" />
+            <Box className="h-[54px] w-full rounded-[18px]" />
           </Card>
         </Enter>
       </div>
@@ -806,6 +829,8 @@ export function RouteSkeleton({ pathname }: { pathname: string | null }) {
   switch (pathname) {
     case "/app/send":
       return <SendSkeleton />;
+    case "/app/fund":
+      return <FundSkeleton />;
     case "/app/wallet":
       return <WalletSkeleton />;
     case "/app/pay/invoice":
