@@ -9,6 +9,7 @@
 import { formatUsdc, normalizeName } from "../format";
 import { DAY_MS, remainingDailyCap } from "../fulfil/mandate";
 import { RAIL_LABEL, type Mandate, type RailId } from "../fulfil/types";
+import { matchBank } from "../payout/banks";
 import { SIM_BANKS } from "../rail/simulated-bank";
 
 export interface InvoiceFlag {
@@ -83,7 +84,7 @@ export const heuristicParser: InvoiceParser = {
     const payeeName = field(text, ["payee", "account name", "beneficiary", "pay to", "payable to"]);
     let bankName = field(text, ["bank", "bank name"]);
     if (!bankName) bankName = SIM_BANKS.find((b) => text.toLowerCase().includes(b.name.toLowerCase()))?.name ?? "";
-    const bank = SIM_BANKS.find((b) => bankName.toLowerCase().includes(b.name.toLowerCase()));
+    const bank = matchBank(bankName, SIM_BANKS.map((b) => ({ code: b.code, name: b.name, slug: "" })));
     const accountNumber = /\b\d{10}\b/.exec(text)?.[0] ?? "";
 
     const amountMatch =
@@ -95,7 +96,8 @@ export const heuristicParser: InvoiceParser = {
       /(₦|\bNGN\b|naira)/i.test(text) ? "NGN" : (/\b(USD|EUR|KES|GHS|PHP|GBP)\b/.exec(text)?.[1] ?? "NGN");
     const dueDate = field(text, ["due date", "due", "payment due"]);
 
-    return { payeeName, bankName: bank?.name ?? bankName, bankCode: bank?.code ?? "", accountNumber, amount, currency, dueDate };
+    // bankName stays as written on the invoice; bankCode is our best match for it
+    return { payeeName, bankName, bankCode: bank?.code ?? "", accountNumber, amount, currency, dueDate };
   },
 };
 
@@ -216,6 +218,61 @@ export function runPolicyChecks(input: PolicyInput): PolicyResult {
     detail: input.flags.length === 0 ? "Nothing suspicious found." : input.flags.map((f) => f.label).join(" · "),
   });
 
+  const failed = checks.filter((c) => c.status === "fail");
+  const verdict = failed.length ? "blocked" : checks.some((c) => c.status === "confirm") ? "needs-confirmation" : "ok";
+  return { checks, verdict, reasons: failed.map((c) => `${c.label}: ${c.detail}`) };
+}
+
+/* ---------- payout checks (bank account verified by Paystack) ---------- */
+
+/** "match" when every word of the shorter name is in the longer one, "partial" for some overlap. */
+export function compareNames(a: string, b: string): "match" | "partial" | "none" {
+  const x = normalizeName(a).split(" ").filter((w) => w.length > 1);
+  const y = normalizeName(b).split(" ").filter((w) => w.length > 1);
+  if (!x.length || !y.length) return "none";
+  const [short, long] = x.length <= y.length ? [x, new Set(y)] : [y, new Set(x)];
+  const hits = short.filter((w) => long.has(w)).length;
+  return hits === short.length ? "match" : hits > 0 ? "partial" : "none";
+}
+
+export interface PayoutCheckInput {
+  invoicePayee: string;
+  /** Name Paystack returned for the account. */
+  accountName: string;
+  flags: InvoiceFlag[];
+  /** USDC needed incl. fee, or null before the rate loads. */
+  needed: bigint | null;
+  balance: bigint | undefined;
+  paidBefore: boolean;
+}
+
+export function checkInvoicePayout(input: PayoutCheckInput): PolicyResult {
+  const checks: PolicyCheck[] = [];
+  const names = compareNames(input.invoicePayee, input.accountName);
+  checks.push({
+    id: "name",
+    label: "Account name matches invoice",
+    status: names === "match" ? "pass" : names === "partial" ? "confirm" : "fail",
+    detail: `${input.accountName} · invoice: ${input.invoicePayee || "—"}`,
+  });
+  checks.push({
+    id: "injection",
+    label: "No hidden instructions",
+    status: input.flags.length ? "fail" : "pass",
+    detail: input.flags.length ? input.flags.map((f) => f.label).join(" · ") : "Clean",
+  });
+  checks.push({
+    id: "balance",
+    label: "Enough USDC",
+    status: input.needed === null || input.balance === undefined ? "confirm" : input.needed <= input.balance ? "pass" : "fail",
+    detail: input.needed === null ? "Checking…" : `${tusd(input.needed)} needed`,
+  });
+  checks.push({
+    id: "recipient",
+    label: "Paid before",
+    status: input.paidBefore ? "pass" : "confirm",
+    detail: input.paidBefore ? "Known recipient" : "New recipient",
+  });
   const failed = checks.filter((c) => c.status === "fail");
   const verdict = failed.length ? "blocked" : checks.some((c) => c.status === "confirm") ? "needs-confirmation" : "ok";
   return { checks, verdict, reasons: failed.map((c) => `${c.label}: ${c.detail}`) };

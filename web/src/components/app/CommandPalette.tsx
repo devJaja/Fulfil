@@ -3,19 +3,17 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useAccount } from "wagmi";
-import { explorerAddress } from "@/lib/chain";
-import { formatNgn, shortHex } from "@/lib/format";
-import { useIntents } from "@/lib/fulfil/react";
-import { useSidebarCollapsed } from "@/lib/local-store";
+import { explorerAddress, USDC } from "@/lib/chain";
+import { formatNgn, formatUsdc, shortHex } from "@/lib/format";
+import { useActivity, useSidebarCollapsed } from "@/lib/local-store";
 import { Icon, type IconName } from "../icons";
-import { stateLabel } from "../ui/badges";
 import { Kbd } from "../ui/primitives";
 import { useToast } from "../ui/Toaster";
 import { cx } from "../ui/cx";
 import { ALL_ITEMS } from "./nav";
 
-type Group = "Go to" | "Your payments" | "Actions";
-const GROUPS: Group[] = ["Go to", "Your payments", "Actions"];
+type Group = "Go to" | "Recent" | "Actions";
+const GROUPS: Group[] = ["Go to", "Recent", "Actions"];
 
 interface Command {
   id: string;
@@ -37,8 +35,7 @@ function Palette({ onClose }: { onClose: () => void }) {
   const toast = useToast();
   const { address } = useAccount();
   const [collapsed, setCollapsed] = useSidebarCollapsed();
-  const asPayer = useIntents({ payer: address }, { enabled: !!address });
-  const asOperator = useIntents({ operator: address }, { enabled: !!address });
+  const { activity } = useActivity(address);
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
@@ -56,19 +53,15 @@ function Palette({ onClose }: { onClose: () => void }) {
       run: go(n.href),
     }));
 
-    const merged = [...(asPayer.data ?? []), ...(asOperator.data ?? [])];
-    const payments: Command[] = [...new Map(merged.map((i) => [i.id, i])).values()]
-      .sort((x, y) => y.createdAt - x.createdAt)
-      .slice(0, 5)
-      .map((i) => ({
-        id: `payment-${i.id}`,
-        group: "Your payments",
-        label: `${formatNgn(i.localAmount)} payment`,
-        hint: `${stateLabel(i.state)} · ${shortHex(i.id)}`,
-        icon: "receiptCheck",
-        keywords: `${i.id} ${i.state}`,
-        run: go(`/app/intents/${i.id}`),
-      }));
+    const payments: Command[] = activity.slice(0, 5).map((a) => ({
+      id: `activity-${a.id}`,
+      group: "Recent",
+      label: a.kind === "naira" && a.kobo ? `${formatNgn(BigInt(a.kobo))} to ${a.to}` : `${formatUsdc(BigInt(a.usdc), { maxDecimals: 2 })} ${USDC.symbol} to ${shortHex(a.to)}`,
+      hint: `${a.status === "success" ? "Sent" : a.status === "failed" ? "Failed" : "Processing"} · ${a.toDetail}`,
+      icon: a.kind === "naira" ? "bank" : "coin",
+      keywords: `${a.to} ${a.toDetail} ${a.reference ?? ""} ${a.txHash ?? ""}`,
+      run: go("/app/wallet"),
+    }));
 
     const actions: Command[] = [
       {
@@ -118,7 +111,7 @@ function Palette({ onClose }: { onClose: () => void }) {
       );
     }
     return [...pages, ...payments, ...actions];
-  }, [router, toast, address, collapsed, setCollapsed, asPayer.data, asOperator.data]);
+  }, [router, toast, address, collapsed, setCollapsed, activity]);
 
   const results = useMemo(() => {
     const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);

@@ -14,31 +14,27 @@ export interface NavItem {
 
 export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   {
-    label: "Payments",
+    label: "Money",
     items: [
-      { href: "/app", label: "Home", hint: "Your balance and payments", icon: "home", keywords: "dashboard overview balance" },
-      { href: "/app/pay/person", label: "Send to a person", hint: "Friends, family, or sellers (NGN bank)", icon: "user", keywords: "friend family seller new transfer money" },
-      { href: "/app/pay", label: "Send to bank account", hint: "Pay any bank account in naira", icon: "send", keywords: "new transfer money bank payment" },
-      { href: "/app/pay/invoice", label: "Pay an invoice", hint: "AI reads it for you", icon: "chipSpark", keywords: "bill upload ai" },
+      { href: "/app", label: "Home", hint: "Balance and recent activity", icon: "home", keywords: "dashboard overview balance" },
+      { href: "/app/wallet", label: "Wallet", hint: "Balance, receive, activity", icon: "wallet", keywords: "balance receive deposit qr address activity history" },
+      { href: "/app/send", label: "Send", hint: "To a bank or a wallet", icon: "send", keywords: "transfer pay bank naira ngn crypto usdc person friend" },
+      { href: "/app/pay/invoice", label: "Pay invoice", hint: "Paste it, we fill it in", icon: "file", keywords: "bill upload ai invoice" },
     ],
-  },
-  {
-    label: "Earn",
-    items: [{ href: "/app/operator", label: "Operator", hint: "Deliver payouts, earn fees", icon: "userCheck", keywords: "jobs earn deposit stake" }],
   },
 ];
 
 export const SETTINGS_ITEM: NavItem = {
   href: "/app/settings",
   label: "Settings",
-  hint: "Role, AI limits, trusted people",
+  hint: "Wallet, privacy, recipients",
   icon: "settings",
-  keywords: "preferences role recipients limits",
+  keywords: "preferences recipients privacy hide",
 };
 
 export const ALL_ITEMS: NavItem[] = [...NAV_GROUPS.flatMap((g) => g.items), SETTINGS_ITEM];
 
-/** The most specific nav entry for the current path (payment pages fall back to Home). */
+/** The most specific nav entry for the current path. */
 export function activeItem(pathname: string | null): NavItem | null {
   if (!pathname) return null;
   const matches = ALL_ITEMS.filter((n) => pathname === n.href || pathname.startsWith(`${n.href}/`));

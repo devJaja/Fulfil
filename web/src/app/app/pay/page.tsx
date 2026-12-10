@@ -1,14 +1,6 @@
-import type { Metadata } from "next";
-import PayScreen from "@/components/app/screens/Pay";
-import { AppGate } from "@/components/app/AppShell";
-import { PaySkeleton } from "@/components/app/skeletons";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Send a payment" };
-
+/** Old "send to bank" page: sending now lives at /app/send. */
 export default function PayPage() {
-  return (
-    <AppGate skeleton={<PaySkeleton />}>
-      <PayScreen />
-    </AppGate>
-  );
+  redirect("/app/send");
 }

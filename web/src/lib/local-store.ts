@@ -85,6 +85,105 @@ export function useApprovedRecipients(owner: Address | undefined) {
   return { recipients, add, remove };
 }
 
+/* ---------- per-wallet lists (activity, recent recipients) ---------- */
+
+const listCache = new Map<string, { raw: string | null; value: unknown[] }>();
+const NONE: never[] = [];
+
+function readList<T>(key: string): T[] {
+  const raw = localStorage.getItem(key);
+  const hit = listCache.get(key);
+  if (hit && hit.raw === raw) return hit.value as T[];
+  let value: T[] = NONE;
+  try {
+    value = raw ? parse<T[]>(raw) : NONE;
+  } catch {
+    value = NONE;
+  }
+  listCache.set(key, { raw, value });
+  return value;
+}
+
+function useList<T extends { id: string }>(key: string | null, max: number) {
+  const items = useSyncExternalStore(
+    subscribe,
+    () => (key ? readList<T>(key) : (NONE as T[])),
+    () => NONE as T[],
+  );
+  /** Inserts or replaces by id, newest first. */
+  const upsert = useCallback(
+    (item: T) => {
+      if (!key) return;
+      const rest = readList<T>(key).filter((i) => i.id !== item.id);
+      writeKey(key, stringify([item, ...rest].slice(0, max)));
+    },
+    [key, max],
+  );
+  const patch = useCallback(
+    (id: string, changes: Partial<T>) => {
+      if (!key) return;
+      writeKey(key, stringify(readList<T>(key).map((i) => (i.id === id ? { ...i, ...changes } : i))));
+    },
+    [key],
+  );
+  const remove = useCallback((id: string) => key && writeKey(key, stringify(readList<T>(key).filter((i) => i.id !== id))), [key]);
+  return { items, upsert, patch, remove };
+}
+
+export type ActivityStatus = "sending" | "processing" | "success" | "failed";
+
+export interface ActivityItem {
+  id: string;
+  kind: "naira" | "crypto";
+  createdAt: number;
+  status: ActivityStatus;
+  /** USDC (6 dp) that left the wallet, as a decimal string of minor units. */
+  usdc: string;
+  fee?: string;
+  kobo?: string;
+  rate?: string;
+  txHash?: Hex;
+  reference?: string;
+  /** Account name or wallet address. */
+  to: string;
+  /** "GTBank · •••• 6789" or a short address. */
+  toDetail: string;
+  error?: string;
+  /** What a failed bank payout needs to be retried (same transaction, so it can't double-pay). */
+  retry?: { token: string; bankCode: string; accountNumber: string };
+}
+
+export function useActivity(owner: Address | undefined) {
+  const { items, upsert, patch } = useList<ActivityItem>(owner ? `fulfil.activity.${owner.toLowerCase()}` : null, 100);
+  return { activity: items, upsert, patch };
+}
+
+export interface RecentRecipient {
+  /** `${bankCode}:${accountNumber}` */
+  id: string;
+  bankCode: string;
+  bankName: string;
+  accountNumber: string;
+  accountName: string;
+  lastUsed: number;
+}
+
+export function useRecentRecipients(owner: Address | undefined) {
+  const { items, upsert, remove } = useList<RecentRecipient>(owner ? `fulfil.recipients.v2.${owner.toLowerCase()}` : null, 12);
+  return { recipients: items, save: upsert, remove };
+}
+
+/* ---------- privacy ---------- */
+
+const HIDE_KEY = "fulfil.hideBalance";
+
+/** Hides balances across the app (remembered on this device). */
+export function useHideBalance(): [boolean, (hide: boolean) => void] {
+  const hidden = useSyncExternalStore(subscribe, () => localStorage.getItem(HIDE_KEY) === "1", () => false);
+  const set = useCallback((hide: boolean) => writeKey(HIDE_KEY, hide ? "1" : null), []);
+  return [hidden, set];
+}
+
 /* ---------- sidebar ---------- */
 
 /** Whether the desktop sidebar is collapsed to icons (remembered on this device). */

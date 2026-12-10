@@ -234,7 +234,30 @@ const PATHS = {
   // ui
   arrowRight: <path d="M4 12h16M14 6l6 6-6 6" />,
   arrowUpRight: <path d="M7 17 17 7M8.5 7H17v8.5" />,
+  arrowDownLeft: <path d="M17 7 7 17M15.5 17H7V8.5" />,
+  arrowLeft: <path d="M20 12H4M10 6l-6 6 6 6" />,
   arrowUp: <path d="M12 20V4M6 10l6-6 6 6" />,
+  eye: (
+    <>
+      <path d="M2.5 12c1-2.5 4.5-7 9.5-7s8.5 4.5 9.5 7c-1 2.5-4.5 7-9.5 7s-8.5-4.5-9.5-7Z" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
+  qr: (
+    <>
+      <rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.5" />
+      <rect x="14" y="3.5" width="6.5" height="6.5" rx="1.5" />
+      <rect x="3.5" y="14" width="6.5" height="6.5" rx="1.5" />
+      <path d="M14 14h2.5v2.5H14zM18 18h2.5v2.5H18zM14 18.5v2M18.5 14h2" />
+    </>
+  ),
+  swap: <path d="M7 4 3.5 7.5 7 11M3.5 7.5h13M17 13l3.5 3.5L17 20M20.5 16.5h-13" />,
+  paste: (
+    <>
+      <rect x="5" y="4.5" width="14" height="16" rx="2.5" />
+      <path d="M9 4.5V4a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 4v.5M9 11h6M9 15h4" />
+    </>
+  ),
   chevronDown: <path d="m6 9 6 6 6-6" />,
   chevronRight: <path d="m9 6 6 6-6 6" />,
   menu: <path d="M4 7h16M4 12h16M4 17h10" />,

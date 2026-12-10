@@ -5,12 +5,10 @@ import { usePathname } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, useSyncExternalStore, type FocusEvent, type PointerEvent, type ReactNode } from "react";
 import { useAccount } from "wagmi";
 import { shortHex } from "@/lib/format";
-import { useIntents } from "@/lib/fulfil/react";
-import { useRole, useSidebarCollapsed, type Role } from "@/lib/local-store";
+import { useActivity, useSidebarCollapsed } from "@/lib/local-store";
 import { Icon, Mark } from "../icons";
 import { Kbd, Skeleton } from "../ui/primitives";
 import { cx } from "../ui/cx";
-import { useAttentionCount } from "./attention";
 import { activeItem, NAV_GROUPS, SETTINGS_ITEM, type NavItem } from "./nav";
 import { AddressAvatar } from "./WalletButton";
 import a from "./app.module.css";
@@ -230,11 +228,7 @@ function SidebarContent({ pathname, mounted, rail = false, onSearch, onNavigate 
             {group.items.map((item) =>
               navLink(
                 item,
-                mounted && item.href === "/app" ? (
-                  <AttentionBadge />
-                ) : mounted && item.href === "/app/operator" ? (
-                  <OperatorBadge />
-                ) : null,
+                mounted && item.href === "/app/wallet" ? <ProcessingBadge /> : null,
               ),
             )}
           </div>
@@ -334,17 +328,12 @@ function CountBadge({ n, label }: { n: number; label: string }) {
   );
 }
 
-function AttentionBadge() {
-  const n = useAttentionCount();
-  return <CountBadge n={n} label={`${n} ${n === 1 ? "payment needs" : "payments need"} you`} />;
-}
-
-/** Payouts the operator is working on. */
-function OperatorBadge() {
+/** Payments still on their way. */
+function ProcessingBadge() {
   const { address } = useAccount();
-  const jobs = useIntents({ operator: address, state: ["Matched", "ProofSubmitted"] }, { enabled: !!address });
-  const n = jobs.data?.length ?? 0;
-  return <CountBadge n={n} label={`${n} active ${n === 1 ? "payout" : "payouts"}`} />;
+  const { activity } = useActivity(address);
+  const n = activity.filter((a) => a.status === "processing").length;
+  return <CountBadge n={n} label={`${n} ${n === 1 ? "payment" : "payments"} processing`} />;
 }
 
 function AccountRow({
@@ -355,7 +344,6 @@ function AccountRow({
   tipEvents: (t: TipContent) => TipHandlers;
 }) {
   const { address, isConnected } = useAccount();
-  const [role] = useRole(address);
   if (!isConnected || !address) {
     return (
       <div className="flex h-12 items-center gap-3 overflow-hidden whitespace-nowrap rounded-[14px] pl-2 pr-2.5" {...tipEvents({ label: "Wallet not connected" })}>
@@ -371,14 +359,14 @@ function AccountRow({
       href="/app/settings"
       onClick={onNavigate}
       className="group flex h-12 items-center gap-3 overflow-hidden whitespace-nowrap rounded-[14px] pl-2 pr-2.5 outline-none transition-[background,box-shadow] duration-300 hover:bg-white/[.05] hover:shadow-[inset_0_0_0_1px_rgba(207,255,138,.2)] focus-visible:ring-2 focus-visible:ring-lime/50"
-      {...tipEvents({ label: shortHex(address), hint: roleLabel(role) })}
+      {...tipEvents({ label: shortHex(address), hint: "Connected" })}
     >
       <AddressAvatar address={address} className="size-8 shrink-0 transition-transform duration-500 ease-[var(--ease-spring)] group-hover:scale-110" />
       <span className="min-w-0 flex-1 transition-opacity duration-200 collapsed:opacity-0">
         <span className="block truncate font-mono text-[12.5px] text-white">{shortHex(address)}</span>
         <span className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-white/45">
           <span className="size-1.5 rounded-full bg-lime" aria-hidden="true" />
-          {roleLabel(role)}
+          Connected
         </span>
       </span>
       <Icon name="chevronRight" strokeWidth={2} className="size-4 shrink-0 text-white/30 transition-[color,transform,opacity] duration-300 group-hover:translate-x-0.5 group-hover:text-lime collapsed:opacity-0" />
@@ -386,7 +374,6 @@ function AccountRow({
   );
 }
 
-const roleLabel = (role: Role | null) => (role === "operator" ? "Operator" : role === "payer" ? "Sending money" : "Choose a role");
 
 function RailTooltip({ tip, open }: { tip: TipContent & { top: number }; open: boolean }) {
   return (

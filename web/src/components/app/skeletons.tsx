@@ -33,13 +33,13 @@ function Loading({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function HeaderSkeleton({ actions = 0, badge = false }: { actions?: number; badge?: boolean }) {
+function HeaderSkeleton({ actions = 0, badge = false, lede = true }: { actions?: number; badge?: boolean; lede?: boolean }) {
   return (
     <Enter className="flex flex-wrap items-end justify-between gap-5">
       <div className="min-w-0 max-w-[680px] flex-1">
         <Line className="h-2.5 w-20" />
         <Line className="mt-3.5 h-7 w-52" />
-        <Line className="mt-3.5 h-3.5 w-[min(500px,92%)]" />
+        {lede && <Line className="mt-3.5 h-3.5 w-[min(500px,92%)]" />}
       </div>
       {actions > 0 && (
         <div className="flex gap-2">
@@ -304,152 +304,183 @@ export function ProposalSkeleton() {
    Whole-page skeletons
    ================================================================ */
 
-export function HomeSkeleton() {
+/** The wallet's balance card. */
+function BalanceCardSkeleton({ compact = false }: { compact?: boolean }) {
   return (
-    <Loading label="Loading your home page…">
-      <HeaderSkeleton actions={2} />
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
-        <Enter delay={60} className="xl:col-span-2">
-          <Card className="h-full p-6">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <Line className="h-3 w-24" />
-                <div className="mt-3.5 flex items-end gap-2.5">
-                  <Box className="h-10 w-52 rounded-[12px]" />
-                  <Line className="h-3.5 w-12" />
-                </div>
-                <Line className="mt-4 h-3 w-48" />
-              </div>
-              <Box className="h-9 w-24 rounded-[11px]" />
-            </div>
-            <div className="mt-6 grid grid-cols-1 gap-px overflow-hidden rounded-[18px] bg-white/[.06] sm:grid-cols-3">
-              {["w-28", "w-24", "w-32"].map((w, i) => (
-                <div key={i} className="flex items-center gap-3 bg-[#0a0b0a] p-4">
-                  <Box className="size-9 shrink-0 rounded-[11px]" />
-                  <div className="flex-1">
-                    <Line className={cx("h-2.5", w)} />
-                    <Line className="mt-2 h-3.5 w-24" />
-                    <Line className="mt-2 h-2.5 w-20 opacity-70" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Card>
-        </Enter>
-        <Enter delay={120}>
-          <Card className="h-full p-6">
-            <Line className="h-4 w-44" />
-            <AttentionRowsSkeleton />
-          </Card>
-        </Enter>
+    <div className={cx("rounded-[28px] bg-white/[.025] shadow-[inset_0_0_0_1px_rgba(255,255,255,.07)]", compact ? "p-5 sm:p-6" : "p-6 sm:p-8")}>
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <Box className="size-8 rounded-[10px]" />
+          <Line className="h-3 w-24" />
+        </div>
+        <Box className="size-9 rounded-full" />
       </div>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        {[0, 1, 2].map((i) => (
-          <Enter key={i} delay={180 + i * 50}>
-            <div className="flex items-center gap-4 rounded-[20px] p-4 shadow-[inset_0_0_0_1px_rgba(255,255,255,.07)]">
-              <Box className="size-11 shrink-0 rounded-[14px]" />
-              <div className="flex-1">
-                <Line className={cx("h-3.5", ["w-28", "w-24", "w-28"][i])} />
-                <Line className="mt-2 h-2.5 w-44 max-w-full opacity-70" />
+      <Box className={cx("h-12 w-56 rounded-[14px]", compact ? "mt-6" : "mt-9")} />
+      <Line className="mt-4 h-3.5 w-36" />
+      <div className={cx("flex items-center justify-between", compact ? "mt-6" : "mt-10")}>
+        <Box className="h-9 w-36 rounded-full" />
+        <Line className="h-2.5 w-24 opacity-70" />
+      </div>
+    </div>
+  );
+}
+
+function ActionRowSkeleton() {
+  return (
+    <div className="grid grid-cols-4 gap-2.5">
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} className="flex flex-col items-center gap-2 py-3">
+          <Box className="size-12 rounded-[16px]" />
+          <Line className="h-2.5 w-16" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ActivityRowsSkeleton({ rows = 4 }: { rows?: number }) {
+  return (
+    <div className="grid gap-0.5">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="flex items-center gap-3 p-2.5">
+          <Box className="size-10 shrink-0 rounded-[13px]" />
+          <div className="flex-1">
+            <Line className={cx("h-3.5", ["w-40", "w-32", "w-44", "w-36"][i % 4])} />
+            <Line className="mt-2 h-2.5 w-28 opacity-70" />
+          </div>
+          <div className="flex flex-col items-end">
+            <Line className="h-3.5 w-20" />
+            <Line className="mt-2 h-4 w-14" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function HomeSkeleton() {
+  const card = (title: string, body: ReactNode, delay: number, className?: string) => (
+    <Enter delay={delay} className={className}>
+      <Card className="flex h-full flex-col gap-4 p-5">
+        <Line className={cx("h-4", title)} />
+        {body}
+      </Card>
+    </Enter>
+  );
+  const rows = (n: number) => (
+    <div className="grid gap-3">
+      {Array.from({ length: n }, (_, i) => (
+        <div key={i} className="flex items-center gap-3">
+          <Box className="size-6 rounded-full" />
+          <Line className="h-3 w-24" />
+          <Line className="ml-auto h-3 w-12" />
+        </div>
+      ))}
+    </div>
+  );
+  return (
+    <Loading label="Loading home…">
+      <div className="flex flex-col gap-5">
+        <Enter className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <Line className="h-2.5 w-20" />
+            <Line className="mt-3 h-7 w-48" />
+          </div>
+          <Box className="h-11 w-[168px] rounded-[15px]" />
+        </Enter>
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <Enter key={i} delay={40 + i * 40}>
+              <Card className="flex flex-col gap-3 p-4 sm:p-5">
+                <div className="flex items-center justify-between">
+                  <Line className="h-2.5 w-16" />
+                  <Box className="size-8 rounded-[11px]" />
+                </div>
+                <Line className="h-6 w-28" />
+                <Line className="h-3 w-20" />
+                <Box className="h-8 w-full rounded-[8px]" />
+              </Card>
+            </Enter>
+          ))}
+        </div>
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
+          <Enter delay={120} className="xl:col-span-2">
+            <Card className="flex flex-col gap-5 p-5 sm:p-6">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <Line className="h-2.5 w-20" />
+                  <Line className="mt-3 h-10 w-44" />
+                  <Line className="mt-3 h-3 w-36" />
+                </div>
+                <Box className="h-10 w-[130px] rounded-[13px]" />
               </div>
-              <Box className="size-4 rounded-[5px]" />
-            </div>
+              <div className="flex h-[226px] items-end gap-[3%] pl-10">
+                {[38, 62, 30, 80, 54, 92, 46, 70, 26, 58, 84, 40].map((h, i) => (
+                  <Skeleton key={i} className="w-full rounded-b-none rounded-t-[4px]" style={{ height: `${h}%` }} />
+                ))}
+              </div>
+            </Card>
           </Enter>
-        ))}
+          <Enter delay={160}>
+            <Card className="flex h-full flex-col gap-3 p-4 sm:p-5">
+              <Line className="h-4 w-24" />
+              <div className="grid flex-1 grid-cols-3 gap-2 xl:grid-cols-2">
+                {Array.from({ length: 6 }, (_, i) => (
+                  <Box key={i} className="h-[92px] rounded-[18px]" />
+                ))}
+              </div>
+            </Card>
+          </Enter>
+        </div>
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+          {card("w-28", <><Box className="h-7 w-full rounded-[4px]" />{rows(2)}</>, 180)}
+          {card("w-16", <><Box className="h-2 w-full rounded-full" />{rows(3)}</>, 220)}
+          {card("w-32", <Box className="h-[190px] w-full rounded-[14px]" />, 260, "md:col-span-2 xl:col-span-1")}
+        </div>
       </div>
-      <Enter delay={300}>
-        <Card className="overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
-            <div className="flex items-center gap-3">
-              <Line className="h-4 w-32" />
-              <Line className="h-6 w-28" />
-            </div>
-            <Box className="h-10 w-64 rounded-[13px]" />
-          </div>
-          <div className="border-t border-white/[.06]">
-            <PaymentRowsSkeleton rows={5} />
-          </div>
-        </Card>
-      </Enter>
     </Loading>
   );
 }
 
-export function PaySkeleton() {
+export function WalletSkeleton() {
   return (
-    <Loading label="Loading the payment form…">
-      <HeaderSkeleton />
-      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <Enter delay={60}>
-          <Card className="p-5 sm:p-7">
-            <div className="mb-8 flex items-center gap-2">
-              {[0, 1, 2].map((i) => (
-                <div key={i} className={cx("flex items-center gap-2", i > 0 && "flex-1")}>
-                  {i > 0 && <Line className="h-[2px] flex-1 opacity-60" />}
-                  <Box className="size-9 shrink-0 rounded-[12px]" />
-                  <Line className="hidden h-3 w-14 sm:block" />
-                </div>
-              ))}
-            </div>
-            <div className="flex flex-col gap-7">
-              <div className="flex flex-col gap-2">
-                <Line className="h-3 w-20" />
-                <SegmentedSkeleton widths={["w-14", "w-20", "w-20", "w-20", "w-20"]} />
-                <Line className="h-2.5 w-64 opacity-70" />
-              </div>
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                <FieldSkeleton label="w-32" />
-                <FieldSkeleton label="w-12" />
-              </div>
-              <div className="flex flex-col gap-3">
-                <FieldSkeleton label="w-32" />
-                <Box className="h-12 w-full rounded-[18px] opacity-60" />
-                <div className="flex flex-wrap gap-1.5">
-                  {["w-28", "w-36", "w-36", "w-36", "w-36"].map((w, i) => (
-                    <Line key={i} className={cx("h-6", w)} />
-                  ))}
-                </div>
-              </div>
-              <FieldSkeleton label="w-48" input="h-14 rounded-[17px]" hint="w-40" />
-              <div className="flex flex-col gap-2">
-                <Line className="h-3 w-16" />
-                <SegmentedSkeleton widths={["w-16", "w-12", "w-12", "w-14", "w-14", "w-16"]} />
-                <Line className="h-2.5 w-72 max-w-full opacity-70" />
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[.07] pt-6">
-                <Line className="h-2.5 w-64 max-w-full opacity-70" />
-                <Box className="h-11 w-32 rounded-[15px]" />
-              </div>
-            </div>
-          </Card>
-        </Enter>
-        <div className="flex flex-col gap-4">
+    <Loading label="Loading wallet…">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="flex flex-col gap-5">
+          <Enter>
+            <BalanceCardSkeleton />
+          </Enter>
+          <Enter delay={60}>
+            <ActionRowSkeleton />
+          </Enter>
           <Enter delay={120}>
+            <Card className="p-3 sm:p-4">
+              <Line className="mx-2 mb-4 mt-1 h-4 w-20" />
+              <ActivityRowsSkeleton rows={5} />
+            </Card>
+          </Enter>
+        </div>
+        <div className="flex flex-col gap-5">
+          <Enter delay={80}>
             <Card className="p-5">
-              <div className="mb-4 flex items-center justify-between">
-                <Line className="h-2.5 w-16" />
-                <Line className="h-6 w-28" />
-              </div>
-              {["w-20", "w-16", "w-14", "w-16", "w-14"].map((w, i) => (
-                <div key={i} className="flex items-center justify-between border-b border-white/[.06] py-3 last:border-0">
-                  <Line className={cx("h-2.5", w)} />
-                  <Line className="h-3 w-28" />
+              <Line className="h-4 w-16" />
+              {[0, 1].map((i) => (
+                <div key={i} className="mt-4 flex items-center gap-3">
+                  <Box className="size-10 rounded-full" />
+                  <div className="flex-1">
+                    <Line className="h-3.5 w-16" />
+                    <Line className="mt-2 h-2.5 w-20 opacity-70" />
+                  </div>
+                  <Line className="h-3.5 w-16" />
                 </div>
               ))}
             </Card>
           </Enter>
-          <Enter delay={180}>
+          <Enter delay={140}>
             <Card className="p-5">
-              <Line className="h-2.5 w-28" />
-              <div className="mt-4 grid gap-3">
-                {["w-36", "w-36", "w-44", "w-40", "w-32"].map((w, i) => (
-                  <div key={i} className="flex items-center gap-3">
-                    <Box className="size-8 rounded-[11px]" />
-                    <Line className="h-2 w-4 opacity-60" />
-                    <Line className={cx("h-3", w)} />
-                  </div>
-                ))}
-              </div>
+              <Line className="h-4 w-12" />
+              <Box className="mt-3 h-8 w-44 rounded-[10px]" />
+              <Box className="mt-4 h-[104px] w-full rounded-[16px]" />
             </Card>
           </Enter>
         </div>
@@ -458,10 +489,31 @@ export function PaySkeleton() {
   );
 }
 
+export function SendSkeleton() {
+  return (
+    <Loading label="Loading send…">
+      <div className="mx-auto flex w-full max-w-[580px] flex-col gap-5">
+        <HeaderSkeleton lede={false} />
+        <Enter delay={40}>
+          <SegmentedSkeleton widths={["flex-1", "flex-1"]} />
+        </Enter>
+        <Enter delay={90}>
+          <Card className="flex flex-col gap-5 p-5 sm:p-6">
+            <FieldSkeleton input="h-14 rounded-[17px]" label="w-12" />
+            <FieldSkeleton input="h-14 rounded-[17px]" label="w-28" />
+            <FieldSkeleton input="h-14 rounded-[17px]" label="w-16" />
+            <Box className="mt-1 h-[54px] w-full rounded-[18px]" />
+          </Card>
+        </Enter>
+      </div>
+    </Loading>
+  );
+}
+
 export function InvoiceSkeleton() {
   return (
     <Loading label="Loading invoice payments…">
-      <HeaderSkeleton badge />
+      <HeaderSkeleton lede={false} />
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,.9fr)_minmax(0,1.1fr)]">
         <Enter delay={60}>
           <Card className="p-5 sm:p-6">
@@ -752,8 +804,10 @@ export function PaymentSkeleton() {
 export function RouteSkeleton({ pathname }: { pathname: string | null }) {
   if (pathname?.startsWith("/app/intents/")) return <PaymentSkeleton />;
   switch (pathname) {
-    case "/app/pay":
-      return <PaySkeleton />;
+    case "/app/send":
+      return <SendSkeleton />;
+    case "/app/wallet":
+      return <WalletSkeleton />;
     case "/app/pay/invoice":
       return <InvoiceSkeleton />;
     case "/app/operator":

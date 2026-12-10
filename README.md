@@ -65,7 +65,21 @@ npm run dev
 
 ## Environment
 
-Copy example env files when you add them (e.g. `.env.example`) and do not commit secrets. On-chain and off-chain flows should follow the invariants and trust boundaries described in the product/engineering documentation.
+Copy `web/.env.example` to `web/.env` and fill it in (on Vercel: Project → Settings → Environment Variables). Never commit secrets.
+
+| Variable | Where | What |
+| --- | --- | --- |
+| `NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY` | browser | Paystack public key |
+| `PAYSTACK_SECRET_KEY` | server only | Account-name lookup and bank transfers |
+| `TREASURY_ADDRESS` | server only | Wallet that receives USDC for naira payouts |
+| `QUOTE_SECRET` | server only | Signs payout quotes (any long random string) |
+| `NGN_PER_USDC` | server, optional | Fallback rate if the live feeds are down |
+
+### How sending works
+
+- **Crypto:** a direct USDC transfer from the connected wallet, verified from the transaction receipt. No app fee.
+- **Naira:** `/api/quote` prices the payout at the live USDC→NGN rate plus a 0.7% app fee and signs it. The wallet sends that USDC to the treasury in one transfer whose calldata carries a hash of the quote and bank account. `/api/payouts` checks the transfer on chain, looks up the account name with Paystack, and sends the naira with a Paystack reference derived from the transaction hash, so one transfer can only ever be paid out once.
+- Paystack dashboard: webhook `https://<your-domain>/api/paystack/webhook`, callback `https://<your-domain>/app/pay/callback`. Turn off OTP for transfers so payouts go out automatically. On-chain and off-chain flows should follow the invariants and trust boundaries described in the product/engineering documentation.
 
 ## Notes
 

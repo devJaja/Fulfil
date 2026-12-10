@@ -1,14 +1,6 @@
-import type { Metadata } from "next";
-import SendToPersonScreen from "@/components/app/screens/SendToPerson";
-import { AppGate } from "@/components/app/AppShell";
-import { PaySkeleton } from "@/components/app/skeletons";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Send to a person" };
-
+/** Old "send to a person" page: sending now lives at /app/send. */
 export default function SendToPersonPage() {
-  return (
-    <AppGate skeleton={<PaySkeleton />}>
-      <SendToPersonScreen />
-    </AppGate>
-  );
+  redirect("/app/send");
 }

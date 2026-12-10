@@ -6,11 +6,11 @@ import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, ty
 import { useAccount, useSwitchChain } from "wagmi";
 import { aevum, USDC } from "@/lib/chain";
 import { formatUsdc } from "@/lib/format";
-import { useWalletBalances } from "@/lib/fulfil/react";
-import { useRole, useSidebarCollapsed, type Role } from "@/lib/local-store";
+import { useHideBalance, useSidebarCollapsed } from "@/lib/local-store";
+import { useWallet } from "@/lib/wallet";
 import { useMounted } from "@/lib/hooks/useMounted";
 import { Coin, MarkSprite } from "../landing/Scene";
-import { Icon, Mark, type IconName } from "../icons";
+import { Icon, Mark } from "../icons";
 import { Banner, Button, Card, Kicker, Skeleton } from "../ui/primitives";
 import { cx } from "../ui/cx";
 import { CommandPalette } from "./CommandPalette";
@@ -86,8 +86,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
 /**
  * Wraps every app page. Shows that page's own skeleton until the app is running in the
- * browser and the wallet has reconnected, then the connect card or one-time role choice
- * if needed, and finally the page.
+ * browser and the wallet has reconnected, then the connect card if needed, and finally the page.
  */
 export function AppGate({ skeleton, children }: { skeleton: ReactNode; children: ReactNode }) {
   const mounted = useMounted();
@@ -115,12 +114,10 @@ const PAGE_SKELETON_MS = 1000;
 
 function Gate({ skeleton, children }: { skeleton: ReactNode; children: ReactNode }) {
   const { address, isConnected, isConnecting, isReconnecting, chainId } = useAccount();
-  const [role, setRole] = useRole(address);
   const { switchChain, isPending } = useSwitchChain();
 
   if (isConnecting || isReconnecting) return <>{skeleton}</>;
   if (!isConnected || !address) return <ConnectCard />;
-  if (!role) return <RoleChooser onChoose={setRole} />;
 
   return (
     <div className="flex flex-col gap-6">
@@ -128,15 +125,13 @@ function Gate({ skeleton, children }: { skeleton: ReactNode; children: ReactNode
         <Banner
           tone="warn"
           icon="globe"
-          title="Your wallet is on a different network"
+          title={`Switch to ${aevum.name}`}
           action={
             <Button size="sm" icon="refresh" loading={isPending} onClick={() => switchChain({ chainId: aevum.id })}>
-              Switch network
+              Switch
             </Button>
           }
-        >
-          Fulfil runs on the {aevum.name}. Your balance still shows, but switch before you send anything.
-        </Banner>
+        />
       )}
       {children}
     </div>
@@ -312,11 +307,12 @@ function Breadcrumb({ pathname }: { pathname: string | null }) {
 
 function BalancePill() {
   const { isConnected } = useAccount();
-  const { usdc, isLoading, isError } = useWalletBalances();
+  const { usdc, isLoading, isError } = useWallet();
+  const [hidden] = useHideBalance();
   if (!isConnected) return null;
   return (
     <Link
-      href="/app"
+      href="/app/wallet"
       className="group hidden h-10 items-center gap-2.5 rounded-[12px] bg-white/[.035] pl-2 pr-3 shadow-[inset_0_0_0_1px_rgba(255,255,255,.07)] transition-[background,box-shadow] duration-300 hover:bg-white/[.06] hover:shadow-[inset_0_0_0_1px_rgba(207,255,138,.3)] sm:flex"
       aria-label="Your USDC balance"
     >
@@ -326,7 +322,7 @@ function BalancePill() {
       {isLoading ? (
         <Skeleton className="h-4 w-16" />
       ) : (
-        <span className="font-mono text-[12.5px] text-white">{isError || usdc === undefined ? "—" : formatUsdc(usdc, { maxDecimals: 2 })}</span>
+        <span className="font-mono text-[12.5px] text-white">{hidden ? "••••" : isError || usdc === undefined ? "—" : formatUsdc(usdc, { maxDecimals: 2 })}</span>
       )}
       <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-white/40">{USDC.symbol}</span>
     </Link>
@@ -334,7 +330,7 @@ function BalancePill() {
 }
 
 /* ================================================================
-   Connect + role
+   Connect
    ================================================================ */
 
 function ConnectCard() {
@@ -345,12 +341,10 @@ function ConnectCard() {
           <Kicker>Get started</Kicker>
           <div>
             <h1 className="font-display text-[clamp(26px,3vw,38px)] font-normal leading-[1.1] tracking-[-0.035em]">Connect your wallet</h1>
-            <p className="mt-4 max-w-[400px] text-[15px] font-light leading-[1.7] text-white/60">
-              Your wallet is your account. No sign-up, no password and no email needed.
-            </p>
+            <p className="mt-3 text-[15px] font-light text-white/55">No sign-up. Your wallet is your account.</p>
           </div>
           <ul className="grid gap-2.5 text-[13.5px] text-white/75">
-            {["See your USDC balance", "Send money to a Nigerian bank account", "Everything is on a test network, so no real money moves"].map((t) => (
+            {["Hold USDC", "Send naira to any bank", "Send USDC to any wallet"].map((t) => (
               <li key={t} className="flex items-center gap-2.5">
                 <span className="grid size-5 place-items-center rounded-full bg-lime/15 text-lime">
                   <Icon name="check" className="size-3" strokeWidth={2.6} />
@@ -374,57 +368,6 @@ function ConnectCard() {
   );
 }
 
-function RoleChooser({ onChoose }: { onChoose: (role: Role) => void }) {
-  const options: { role: Role; title: string; body: string; icon: IconName; tile: string }[] = [
-    {
-      role: "payer",
-      title: "I want to send money",
-      body: "Pay someone’s bank account in naira. Your money is held safely until we have proof they got paid.",
-      icon: "send",
-      tile: "bg-lime text-[#0b0b0b]",
-    },
-    {
-      role: "operator",
-      title: "I want to be an operator",
-      body: "Deliver naira payouts for other people and earn a fee each time. You put down a deposit to get started.",
-      icon: "userCheck",
-      tile: "bg-yellow text-[#0b0b0b]",
-    },
-  ];
-  return (
-    <div className="mx-auto flex max-w-[820px] animate-rise flex-col gap-8 py-6">
-      <div className="text-center">
-        <Kicker>Welcome</Kicker>
-        <h1 className="mt-3 font-display text-[clamp(24px,2.6vw,34px)] font-normal tracking-[-0.03em]">What would you like to do?</h1>
-        <p className="mx-auto mt-3 max-w-[460px] text-[14px] text-white/55">
-          This just decides what you see first. You can do both, and change it any time in Settings.
-        </p>
-      </div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {options.map((o) => (
-          <button
-            key={o.role}
-            type="button"
-            onClick={() => onChoose(o.role)}
-            className="group flex flex-col gap-8 rounded-[24px] bg-white/[.025] p-6 text-left shadow-[inset_0_0_0_1px_rgba(255,255,255,.08)] transition-[background,box-shadow,translate] duration-500 ease-[var(--ease-soft)] hover:-translate-y-1 hover:bg-white/[.045] hover:shadow-[inset_0_0_0_1px_rgba(207,255,138,.35),0_24px_50px_-24px_rgba(0,0,0,.7)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-lime"
-          >
-            <span className="flex items-center justify-between">
-              <span className={cx("grid size-12 place-items-center rounded-[15px] transition-transform duration-500 ease-[var(--ease-spring)] group-hover:-rotate-[8deg] group-hover:scale-105", o.tile)}>
-                <Icon name={o.icon} className="size-[22px]" />
-              </span>
-              <Icon name="arrowRight" className="size-5 -translate-x-1 text-lime opacity-0 transition duration-300 group-hover:translate-x-0 group-hover:opacity-100" />
-            </span>
-            <span>
-              <span className="block font-display text-[19px] tracking-[-0.025em]">{o.title}</span>
-              <span className="mt-2.5 block text-[13.5px] leading-[1.65] text-white/55">{o.body}</span>
-            </span>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 /* ================================================================
    Misc
    ================================================================ */
@@ -435,7 +378,7 @@ function Footer() {
       <div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-between gap-3 border-t border-white/[.06] pt-4 text-[12px] text-white/45">
         <p className="flex items-center gap-2">
           <Icon name="shieldCheck" className="size-3.5 shrink-0 text-lime/80" />
-          Test network only. USDC is a test token, bank payouts are simulated, and the contracts haven’t been audited.
+          Test network · {USDC.symbol} on {aevum.name}
         </p>
         <div className="flex items-center gap-4">
           <Link href="/" className="transition-colors hover:text-lime">
